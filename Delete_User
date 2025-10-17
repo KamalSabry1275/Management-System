@@ -1,0 +1,31 @@
+#!/bin/bash
+
+Users=$(cut -d: -f1 /etc/passwd)
+
+MENU_ITEMS=()
+
+for user in $Users; do
+    	if [ "$user" != "root" ] && [ "$user" != "nobody" ] ;then
+		MENU_ITEMS+=("$user" "")
+	fi
+done
+
+CHOSEN_USER=$(whiptail --title "User Management" \
+    	--menu "Select a user to delete:" 25 60 15 \
+	"${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)
+
+if [ $? -ne 0 ]; then
+	whiptail --title "Cancelled" --msgbox "No user selected." 8 40
+	exit 1
+fi
+
+whiptail --title "Confirm delete the user" \
+	--yesno "Are you sure you want to delete user '$CHOSEN_USER' .. ?" 8 50
+
+if [ $? -eq 0 ]; then
+    	sudo userdel -r "$CHOSEN_USER"
+    	whiptail --title "Deleted" --msgbox "User '$CHOSEN_USER' deleted successfully." 8 50
+else
+    	whiptail --title "Cancelled" --msgbox "User not deleted." 8 50
+fi
+

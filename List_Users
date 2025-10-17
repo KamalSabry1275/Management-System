@@ -1,0 +1,15 @@
+#!/bin/bash
+
+Users=$(awk 'BEGIN{
+	FS=":"
+	printf "%-20s %-8s %-25s %s\n", "USER", "| UID", "| HOME_DIR", "| SHELL"    
+    	for (i = 0; i < 76; i++) printf "-"
+    	printf "\n"
+} 
+{
+	printf "%-20s %-8s %-25s %s\n", $1, "| "$3, "| "$6,"| "$7
+}' /etc/passwd)
+
+whiptail --title "Users List" \
+         --scrolltext \
+         --msgbox "$Users" 25 80

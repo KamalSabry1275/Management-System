@@ -1,0 +1,121 @@
+#!/bin/bash
+
+MENU_ITEMS=()
+
+while IFS=: read -r user _; do
+	if [ "$user" != "root" ] && [ "$user" != "nobody" ] ;then
+		MENU_ITEMS+=("$user" "")
+	fi
+done < /etc/passwd
+
+CHOSEN_USER=$(whiptail --title "User Management" \
+    	--ok-button "Select" --menu "Select a user:" 25 60 15 \
+	"${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)
+
+if [ $? -ne 0 ]; then
+	whiptail --title "Cancelled" --msgbox "No user selected." 8 40
+	exit 1
+fi
+
+ACTION=$(whiptail --title "What is the action .. ?" \
+	--ok-button "Select" --menu "" 20 75 8 \
+	"User Id" "Change user id." \
+	"Primary Group" "Change the primary group." \
+	"Secondary Group" "Change the secondary group." \
+	"Commit" "Change the commit of user." \
+	3>&1 1>&2 2>&3)
+
+case $ACTION in
+	"User Id")
+		MENU_UID=()
+                while IFS=: read -r user pass uid _; do
+                        MENU_GROUPS+=("$uid" "")
+                done < /etc/passwd
+
+                NEW_UID=$(whiptail --title "User Id" \
+                        --inputbox "User id is ... ?" 15 60  3>&1 1>&2 2>&3)
+
+                if [ $? -eq 0 ]; then
+			usermod -u $NEW_UID $CHOSEN_USER
+                	if [ $? -eq 0 ];then
+				whiptail --title "Change User Id" --msgbox "The user id of '$CHOSEN_USER' is '$NEW_UID'  successfully." 8 50
+			else
+				while true; do
+    					whiptail --title "Error" --msgbox "The operation was not completed. UID might already exist or is invalid." 8 50
+					NEW_UID=$(whiptail --title "User Id" \
+				            --inputbox "Enter a valid new UID for '$CHOSEN_USER':" 15 60 3>&1 1>&2 2>&3) || break
+
+    					if [[ ! "$NEW_UID" =~ ^[0-9]+$ ]]; then
+        					whiptail --title "Invalid Input" --msgbox "UID must be a numeric value." 8 50
+        					continue
+    					fi
+
+    					if groupmod -g "$NEW_UID" "$CHOSEN_USER" 2>/dev/null; then
+        					whiptail --title "Change User Id" --msgbox \
+        					"The user id of '$CHOSEN_USER' is '$NEW_UID' successfully." 8 50
+        					break
+    					fi
+				done
+			fi
+		else
+	                whiptail --title "Error" --msgbox "The operation was not completed." 8 50
+		fi
+
+		;;
+	"Primary Group")
+		MENU_GROUPS=()
+		while IFS=: read -r group _; do
+			MENU_GROUPS+=("$group" "")
+		done < /etc/group
+
+		GROUP=$(whiptail --title "Primary Group" \
+			--ok-button "Select" --menu "Select the primary group" 20 75 8 \
+			"${MENU_GROUPS[@]}" 3>&1 1>&2 2>&3)
+
+		if [ $? -eq 0 ]; then
+			usermod -g $GROUP $CHOSEN_USER
+			whiptail --title "Change Primary Group" --msgbox "The user '$CHOSEN_USER' added to group '$GROUP' successfully." 8 50
+		else
+        		whiptail --title "Error" --msgbox "The operation was not completed." 8 50
+		fi
+		;;
+	"Secondary Group")
+		MENU_GROUPS=()
+		while IFS=: read -r group _;do
+			MENU_GROUPS+=("$group" "" "OFF")
+		done < /etc/group
+
+		CHOICES=$(whiptail --title "Group Selection" --checklist \
+			"Choose the secondary groups for user '$CHOSEN_USER'\n[Use SPACE to select]:" 20 78 10 \
+			"${MENU_GROUPS[@]}" \
+			3>&1 1>&2 2>&3)
+
+		EXIT_STATUS=$?
+
+		if [ $EXIT_STATUS = 0 ]; then
+			CHOICES=$(echo "$CHOICES" | tr -d '"')
+
+    			if [[ -z "$CHOICES" ]]; then
+        			whiptail --title "No Selection" --msgbox "No groups selected." 8 50
+        			exit 0
+    			fi
+			usermod -G "$(echo $CHOICES | tr ' ' ',')" "$CHOSEN_USER"
+                        whiptail --title "Change Secondary Groups" --msgbox "The user '$CHOSEN_USER' added to groups '$CHOICES' successfully." 8 50
+		else
+		        whiptail --title "Error" --msgbox "The operation was not completed." 8 50
+		fi
+		;;
+	"Commit")
+		COMMIT=$(whiptail --title "Change Commit" --inputbox "Your commit is .. ?" 8 25 3>&1 1>&2 2>&3)
+		usermod -c "$COMMIT" $CHOSEN_USER
+		if [ $? -eq 0 ];then
+			 whiptail --title "Change Commit" --msgbox "The commit of user ${CHOSEN_USER} is Changed." 8 50
+		else
+			 whiptail --title "Error" --msgbox "The operation was not completed." 8 50
+		fi
+		;;
+	*)  
+		whiptail --title "Cancelled" --msgbox "No user selected." 8 40
+        	exit 1
+		;;
+esac

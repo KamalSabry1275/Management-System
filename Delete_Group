@@ -1,0 +1,31 @@
+#!/bin/bash
+
+Groups=$(cut -d: -f1 /etc/group)
+
+MENU_ITEMS=()
+
+for group in $Groups; do
+        if [ "$group" != "root" ] && [ "$group" != "nobody" ] ;then
+		MENU_ITEMS+=("$group" "")
+	fi
+done
+
+CHOSEN_GROUP=$(whiptail --title "Group Management" \
+        --menu "Select a group to delete:" 25 60 15 \
+        "${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)
+
+if [ $? -ne 0 ]; then
+        whiptail --title "Cancelled" --msgbox "No group selected." 8 40
+        exit 1
+fi
+
+whiptail --title "Confirm delete the group" \
+        --yesno "Are you sure you want to delete group '$CHOSEN_GROUP' .. ?" 8 50
+
+if [ $? -eq 0 ]; then
+        sudo groupdel "$CHOSEN_GROUP"
+        whiptail --title "Deleted" --msgbox "Group '$CHOSEN_GROUP' deleted successfully." 8 50
+else
+        whiptail --title "Cancelled" --msgbox "Group not deleted." 8 50
+fi
+

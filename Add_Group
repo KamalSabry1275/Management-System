@@ -1,0 +1,21 @@
+#!/bin/bash
+
+GROUP=$(whiptail --inputbox "The name of group is .. ?" 8 39 --title "Add Group" 3>&1 1>&2 2>&3)
+
+exitstatus=$?
+if [ $exitstatus = 0 ]; then
+    	groupadd "$GROUP"
+else
+    	whiptail --title "Cancelled" --msgbox "The operation was not completed." 8 40
+	exit 1
+fi
+
+exitstatus=$?
+if [ $exitstatus -eq 0 ]; then
+        whiptail --title "Add Group" --msgbox "The group add successfully." 8 40
+else
+        whiptail --title "Error" --msgbox "The operation was not completed." 8 40
+	exit 1
+fi
+
+

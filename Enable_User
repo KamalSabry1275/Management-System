@@ -1,0 +1,38 @@
+#!/bin/bash
+
+Users=$(cut -d: -f1 /etc/passwd)
+
+MENU_ITEMS=()
+
+for user in $Users; do
+	if [ "$user" != "root" ] && [ "$user" != "nobody" ] ;then
+    		status=$(passwd -S "$user" 2>/dev/null | awk '{print $2}')
+
+    		if [[ "$status" == "L" || "$status" == "LK" ]]; then
+        		MENU_ITEMS+=("$user" "Disabled")
+    		else
+        		MENU_ITEMS+=("$user" "Enabled")
+    		fi
+	fi
+done
+
+CHOSEN_USER=$(whiptail --title "User Management" \
+    	--ok-button "Select" --menu "Select a user to enable:" 25 60 15 \
+	"${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)
+
+if [ $? -ne 0 ]; then
+	whiptail --title "Cancelled" --msgbox "No user selected." 8 40
+	exit 1
+fi
+
+whiptail --title "Confirm enable the user" \
+	--yesno "Are you sure you want to enable user '$CHOSEN_USER' .. ?" 8 50
+
+if [ $? -eq 0 ]; then
+    	usermod -U -s /bin/bash "$CHOSEN_USER"
+    	whiptail --title "Enabled" --msgbox "User '$CHOSEN_USER' is enable." 8 50
+else
+    	whiptail --title "Cancelled" --msgbox "The operation is cancelled." 8 50
+fi
+
+

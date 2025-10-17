@@ -1,0 +1,143 @@
+#!/bin/bash
+
+MENU_GROUPS=()
+
+while IFS=: read -r group _; do
+	if [ "$group" != "root" ] && [ "$group" != "nobody" ] ;then
+		MENU_GROUPS+=("$group" "")
+	fi
+done < /etc/group
+
+MENU_USERS=()
+
+while IFS=: read -r user _; do
+	if [ "$user" != "root" ] && [ "$user" != "nobody" ] ;then
+		MENU_USERS+=("$user" "")
+	fi
+done < /etc/passwd
+
+CHOSEN_GROUP=$(whiptail --title "Modify Group" \
+    	--ok-button "Select" --menu "Select a group:" 25 60 15 \
+	"${MENU_GROUPS[@]}" 3>&1 1>&2 2>&3)
+
+if [ $? -ne 0 ]; then
+	whiptail --title "Cancelled" --msgbox "No group selected." 8 40
+	exit 1
+fi
+
+ACTION=$(whiptail --title "What is the action .. ?" \
+	--ok-button "Select" --menu "" 20 75 8 \
+	"Group Id" "Change group id." \
+	"Group Name" "Change the name of group." \
+	"Add User" "Add user to group." \
+	"Remove User" "Remove user from group." \
+	3>&1 1>&2 2>&3)
+
+case $ACTION in
+	"Group Id")
+		NEW_GID=$(whiptail --title "Group Id" \
+                        --inputbox "Group id is ... ?" 15 60  3>&1 1>&2 2>&3)
+
+                if [ $? -eq 0 ]; then
+			groupmod -g $NEW_GID $CHOSEN_GROUP
+                	if [ $? -eq 0 ];then
+				whiptail --title "Change Group Id" --msgbox "The group id of '$CHOSEN_GROUP' is '$NEW_GID'  successfully." 8 50
+			else
+				while true; do
+    					whiptail --title "Error" --msgbox "The operation was not completed. GID might already exist or is invalid." 8 50
+    					NEW_GID=$(whiptail --title "Group Id" \
+				            --inputbox "Enter a valid new GID for '$CHOSEN_GROUP':" 15 60 3>&1 1>&2 2>&3) || break
+
+    					if [[ ! "$NEW_GID" =~ ^[0-9]+$ ]]; then
+        					whiptail --title "Invalid Input" --msgbox "GID must be a numeric value." 8 50
+        					continue
+    					fi
+
+    					if groupmod -g "$NEW_GID" "$CHOSEN_GROUP" 2>/dev/null; then
+        					whiptail --title "Change Group Id" --msgbox \
+        					"The group id of '$CHOSEN_GROUP' is '$NEW_GID' successfully." 8 50
+        					break
+    					fi
+				done
+			fi
+		else
+	                whiptail --title "Error" --msgbox "The operation was not completed." 8 50
+		fi
+
+		;;
+	"Group Name")
+                NEW_GNAME=$(whiptail --title "Change Group Name" \
+                        --inputbox "Enter a new name for the group '$CHOSEN_GROUP':" 10 60 3>&1 1>&2 2>&3)
+
+                if [ $? -eq 0 ]; then
+                        if groupmod -n "$NEW_GNAME" "$CHOSEN_GROUP" 2>/dev/null; then
+                                whiptail --title "Success" --msgbox \
+                                "Group name changed successfully to '$NEW_GNAME'." 8 60
+                        else
+                                whiptail --title "Error" --msgbox \
+                                "Failed to change group name. It may already exist or be invalid." 8 60
+                        fi
+                else
+                        whiptail --title "Cancelled" --msgbox \
+                        "Operation cancelled by user." 8 50
+                fi
+		;;
+	"Add User")
+                USERNAME=$(whiptail --title "Add User to Group" \
+                        --menu "Select a user to add to '$CHOSEN_GROUP':" 20 60 10 "${MENU_USERS[@]}" 3>&1 1>&2 2>&3)
+
+                if [ $? -eq 0 ]; then
+                        if id -nG "$USERNAME" | grep -qw "$CHOSEN_GROUP"; then
+                                whiptail --title "Notice" --msgbox \
+                                "User '$USERNAME' is already a member of '$CHOSEN_GROUP'." 8 60
+                        else
+                                if usermod -aG "$CHOSEN_GROUP" "$USERNAME" 2>/dev/null; then
+                                        whiptail --title "Success" --msgbox \
+                                        "User '$USERNAME' successfully added to '$CHOSEN_GROUP'." 8 60
+                                else
+                                        whiptail --title "Error" --msgbox \
+                                        "Failed to add '$USERNAME' to '$CHOSEN_GROUP'." 8 60
+                                fi
+                        fi
+                else
+                        whiptail --title "Cancelled" --msgbox \
+                        "Operation cancelled by user." 8 50
+                fi
+		;;
+	"Remove User")
+		GROUP_MEMBERS=$(getent group "$CHOSEN_GROUP" | awk -F: '{print $4}' | tr ',' ' ')
+                if [ -z "$GROUP_MEMBERS" ]; then
+                        whiptail --title "Empty Group" --msgbox \
+                        "No users found in group '$CHOSEN_GROUP'." 8 60
+                        exit 0
+                fi
+
+                MENU_ITEMS=()
+                for member in $GROUP_MEMBERS; do
+                        MENU_ITEMS+=("$member" "")
+                done
+
+                USERNAME=$(whiptail --title "Remove User from Group" \
+                        --menu "Select a user to remove from '$CHOSEN_GROUP':" 20 60 10 "${MENU_ITEMS[@]}" 3>&1 1>&2 2>&3)
+
+                if [ $? -eq 0 ]; then
+                        NEW_GROUPS=$(id -nG "$USERNAME" | tr ' ' '\n' | grep -vw "$CHOSEN_GROUP" | tr '\n' ',' | sed 's/,$//')
+
+                        if usermod -G "$NEW_GROUPS" "$USERNAME" 2>/dev/null; then
+                                whiptail --title "Success" --msgbox \
+                                "User '$USERNAME' successfully removed from '$CHOSEN_GROUP'." 8 60
+                        else
+                                whiptail --title "Error" --msgbox \
+                                "Failed to remove '$USERNAME' from '$CHOSEN_GROUP'." 8 60
+                        fi
+                else
+                        whiptail --title "Cancelled" --msgbox \
+                        "Operation cancelled by user." 8 50
+                fi
+		;;
+	*)  
+		whiptail --title "Cancelled" --msgbox "No user selected." 8 40
+        	exit 1
+		;;
+esac
+

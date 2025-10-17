@@ -1,0 +1,51 @@
+#!/bin/bash
+main_func () {
+while true ;do
+
+	CHOICE=$(whiptail --title "Main Menu" --ok-button "Select" --cancel-button "Exit" --menu "" 25 78 16 \
+	"Add User" "Add a user to the system." \
+	"Modify User" "Modify an existing user." \
+	"Delete User" "Delete an  existing user." \
+	"List Users" "List all users on the system." \
+	"Disable User" "Lock the user account." \
+        "Enable User" "Unlock the user account." \
+	"Change Passwrod" "Change Password of a user." \
+	"" "" \
+	"Add Group" "Add a user group to the system." \
+        "Modify Group" "Modify a group and its list of members." \
+	"Delete Group" "Delete an existing group." \
+	"List Groups" "List all groups on the system." \
+	"" "" \
+	"About" "Information about this program." \
+	3>&1 1>&2 2>&3)
+
+	EXITSTATUS=$?
+
+	if [ $EXITSTATUS = 0 ]; then
+    		case $CHOICE in
+        		"Add User") ./Add_User ;;
+        		"Modify User") ./Modify_User ;;
+        		"Delete User") ./Delete_User ;;
+        		"List Users") ./List_Users ;;
+        		"Add Group") ./Add_Group ;;
+        		"Modify Group") ./Modify_Group ;;
+        		"Delete Group") ./Delete_Group ;;
+        		"List Groups") ./List_Groups ;;
+        		"Disable User") ./Disable_User ;;
+        		"Enable User") ./Enable_User ;;
+        		"Change Passwrod") ./Change_Password ;;
+        		"About") ./About ;;
+    		esac
+	else
+    		echo "You exited the menu."
+    		break
+	fi
+done
+}
+
+if [[ $UID == 0 ]]; then
+        main_func
+else
+	echo "This script requires root. Re-running with sudo ..."
+fi
+

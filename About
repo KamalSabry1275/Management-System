@@ -1,0 +1,10 @@
+#!/bin/bash
+
+whiptail --title "About This Program" --msgbox \
+"User and Group Management Tool
+-----------------------------------
+Version: 1.0
+Author: Kamal Sabry
+Description:
+A simple Bash-based menu system for managing users and groups." 15 60
+

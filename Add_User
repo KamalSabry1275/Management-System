@@ -1,0 +1,31 @@
+#!/bin/bash
+
+USER=$(whiptail --inputbox "The name of user is .. ?" 8 39 --title "Add User" 3>&1 1>&2 2>&3)
+
+exitstatus=$?
+if [ $exitstatus = 0 ]; then
+    	useradd "$USER"
+
+
+    	PASSWORD=$(whiptail --passwordbox "please enter your secret password" 8 39 --title "Add User" 3>&1 1>&2 2>&3)
+
+	exitstatus=$?
+	if [ $exitstatus -eq 0 ]; then
+    		echo $PASSWORD | passwd $USER --stdin
+	else
+		whiptail --title "Cancelled" --msgbox "The operation was not completed." 8 40
+		exit 1
+	fi
+
+	exitstatus=$?
+	if [ $exitstatus -eq 0 ]; then
+        	whiptail --title "Add User" --msgbox "The user add successfully." 8 40
+	else
+		whiptail --title "Error" --msgbox "The operation was not completed." 8 40
+		exit 1
+	fi
+
+else
+    echo "User selected Cancel."
+fi
+
